@@ -11,6 +11,7 @@ const settings = require("../settings");
 const path = require("path");
 const fs = require("fs");
 const { openAboutWindow } = require("./about-window");
+const { openSmimeSetup } = require("./smime-setup");
 
 const macOS = process.platform === "darwin";
 
@@ -98,6 +99,10 @@ class TrayController {
             type: "checkbox",
             checked: settings.get("showUnreadNotifications"),
             click: () => this.toggleUnreadNotifications(),
+          },
+          {
+            label: settings.get("smimeEnabled") ? "S/MIME Setup… (on)" : "S/MIME Setup…",
+            click: () => openSmimeSetup(),
           },
           { type: "separator" },
           {
