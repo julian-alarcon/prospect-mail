@@ -46,7 +46,11 @@ const settings = new Store({
     //   "inbox"     — the Inbox folder only (default, original behaviour)
     //   "favorites" — sum of unread across the Outlook Favorites folders
     unreadNotificationSource: "inbox",
-    customBrowserPath: undefined
+    customBrowserPath: undefined,
+    // Opt-in S/MIME (tray > Settings > S/MIME Setup): Microsoft's S/MIME
+    // extension plus OWA-SMIME4Linux. Also switches to a Windows user agent,
+    // since OWA only offers sign/encrypt there. Needs the Chromium sandbox.
+    smimeEnabled: false
   }
 });
 
