@@ -2,7 +2,13 @@ const { app, BrowserWindow, shell, ipcMain, Menu } = require("electron");
 const { spawn } = require("child_process");
 const settings = require("../settings");
 const getClientFile = require("./client-injector");
+const smime = require("./smime-extension");
 const path = require("path");
+
+// S/MIME state lives once per process: electron-chrome-extensions allows one
+// instance per session, and init() reruns when the window frame is toggled.
+let smimeExtensions = null;
+let smimeLoaded = null;
 
 let mainMailServiceUrl;
 let deeplinkUrls;
@@ -202,6 +208,11 @@ class MailWindowController {
         userAgentOS = "Windows NT 10.0; Win64; x64";
         break;
     }
+    // OWA only offers S/MIME sign/encrypt to Windows user agents. Keep the
+    // Chrome/ and Edg/ tokens: the extension breaks on "Edge" without "Chrome".
+    if (settings.get("smimeEnabled") || process.env.PROSPECT_SMIME_EXTENSION) {
+      userAgentOS = "Windows NT 10.0; Win64; x64";
+    }
 
     // Derive the version from the bundled Chromium so the UA stays correct on
     // Electron bumps. Chrome/Edge freeze the UA to MAJOR.0.0.0 (UA reduction).
@@ -214,7 +225,8 @@ class MailWindowController {
     // and load the index.html of the app.
     // Clean expired auth cookies first so Outlook starts from a clean session
     // state, giving SSO the best chance to silently re-authenticate (#419).
-    this.cleanExpiredAuthCookies().finally(() => {
+    // S/MIME must be wired up before the first load so its content script runs.
+    Promise.all([this.cleanExpiredAuthCookies(), this.setupSmime()]).finally(() => {
       this.win.loadURL(mainMailServiceUrl, {
         userAgent: customUserAgent,
       });
@@ -569,6 +581,58 @@ class MailWindowController {
       }
     } catch (err) {
       console.warn("[Auth] Cookie check failed:", err.message);
+    }
+  }
+
+  /**
+   * Opt-in S/MIME for OWA: Microsoft's S/MIME extension (downloaded on first
+   * use) talking to a native host such as OWA-SMIME4Linux. Never throws; on
+   * failure it notifies and OWA loads without S/MIME.
+   */
+  async setupSmime() {
+    const customPath = process.env.PROSPECT_SMIME_EXTENSION; // unpacked dir, for testing
+    if (!customPath && !settings.get("smimeEnabled")) return;
+
+    const warn = (message) => {
+      console.warn(`[S/MIME] ${message}`);
+      this.showAppNotification("Prospect Mail: S/MIME", message);
+    };
+    // Electron runs service-worker preloads only with the sandbox on. Without
+    // them the extension lacks its chrome.* APIs and OWA merely reports S/MIME
+    // as "disabled by the system administrator".
+    if (app.commandLine.hasSwitch("no-sandbox")) {
+      warn("S/MIME needs the Chromium sandbox, but Prospect Mail was started with --no-sandbox.");
+      return;
+    }
+
+    try {
+      if (process.platform === "linux" && !smime.findNativeHost()) {
+        warn("OWA-SMIME4Linux is not installed. Open Settings > S/MIME Setup in the tray menu.");
+      }
+      const ses = this.win.webContents.session;
+      if (!smimeExtensions) {
+        const { ElectronChromeExtensions } = require("electron-chrome-extensions");
+        smimeExtensions = new ElectronChromeExtensions({ session: ses });
+      }
+      // The extension answers OWA via tabs.sendMessage, which needs sender.tab.id.
+      smimeExtensions.addTab(this.win.webContents, this.win);
+      if (!smimeLoaded) {
+        const dir = customPath || (await smime.ensureExtension(smime.extensionDir()));
+        smimeLoaded = await ses.extensions.loadExtension(dir);
+      }
+      // The service worker registers asynchronously after loading; retry briefly.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await ses.serviceWorkers.startWorkerForScope(smimeLoaded.url);
+          break;
+        } catch (err) {
+          if (attempt === 20) throw err;
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+      }
+      console.log(`[S/MIME] Extension ${smimeLoaded.version} (${smimeLoaded.id}) ready`);
+    } catch (err) {
+      warn(`S/MIME could not be enabled: ${err.message}`);
     }
   }
 

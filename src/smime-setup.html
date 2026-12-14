@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+  <title>S/MIME Setup</title>
+  <style>
+    :root { --bg: #fff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --ok: #1a7f37; --todo: #9a6700; --bad: #d1242f; --accent: #0969da; --soft: #f6f8fa; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #1f2328; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --ok: #3fb950; --todo: #d29922; --bad: #f85149; --accent: #4493f8; --soft: #2a2f36; }
+    }
+    body { margin: 0; padding: 24px; font: 14px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    h2 { font-size: 15px; margin: 0; }
+    .lead, .detail, .note { color: var(--muted); }
+    .lead { margin: 0 0 16px; }
+    .detail { margin: 2px 0 6px; overflow-wrap: anywhere; }
+    .note { font-size: 13px; margin: 8px 0 4px; }
+    ol { list-style: none; padding: 0; margin: 0; }
+    li { border-top: 1px solid var(--line); padding: 14px 0 14px 38px; position: relative; }
+    li::before { content: attr(data-icon); position: absolute; left: 0; top: 14px; width: 24px; height: 24px; border-radius: 50%; text-align: center; line-height: 24px; font-weight: 600; color: #fff; background: var(--muted); }
+    li.ok::before { background: var(--ok); }
+    li.todo::before { background: var(--todo); }
+    li.bad::before { background: var(--bad); }
+    code { display: block; margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: var(--soft); font-size: 13px; user-select: all; }
+    button, input { font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--soft); color: var(--fg); }
+    button { cursor: pointer; margin: 4px 6px 0 0; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: .5; cursor: default; }
+    input { background: var(--bg); min-width: 240px; }
+    .error { color: var(--bad); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h1>S/MIME for Outlook</h1>
+  <p class="lead">Read, sign and encrypt S/MIME mail in Outlook on the web, using Microsoft's S/MIME extension and OWA-SMIME4Linux.</p>
+  <p id="sandbox" class="error hidden">Prospect Mail was started with --no-sandbox. S/MIME needs the Chromium sandbox and cannot work in this mode.</p>
+  <ol>
+    <li id="extension">
+      <h2>Microsoft S/MIME extension</h2>
+      <p class="detail"></p>
+      <button class="primary" data-action="downloadExtension">Download from Microsoft</button>
+    </li>
+    <li id="packages">
+      <h2>System packages</h2>
+      <p class="detail"></p>
+      <div class="fix">
+        <code id="apt"></code>
+        <button id="copy">Copy command</button>
+        <button data-action="status">Check again</button>
+      </div>
+    </li>
+    <li id="host">
+      <h2>OWA-SMIME4Linux</h2>
+      <p class="detail"></p>
+      <button class="primary" data-action="installHost">Install for this user</button>
+    </li>
+    <li id="cert">
+      <h2>Your certificate</h2>
+      <p class="detail"></p>
+      <button id="pick">Import .p12/.pfx…</button>
+      <button id="showTest">Create test certificate…</button>
+      <form id="p12Form" class="hidden">
+        <p class="note" id="p12Name"></p>
+        <input type="password" id="p12Pass" placeholder="Certificate password">
+        <button class="primary">Import</button>
+      </form>
+      <form id="testForm" class="hidden">
+        <p class="note">Self-signed and valid for one year. Enough to read and decrypt mail. Sending signed mail only works if your organisation trusts this certificate.</p>
+        <input type="email" id="email" placeholder="you@example.com" required>
+        <button class="primary">Create</button>
+      </form>
+    </li>
+    <li id="enable">
+      <h2>Turn on S/MIME</h2>
+      <p class="detail"></p>
+      <button class="primary" id="toggle"></button>
+    </li>
+  </ol>
+  <p id="error" class="error"></p>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const show = (el, visible) => el.classList.toggle("hidden", !visible);
+    let current;
+
+    function step(id, state, icon, text) {
+      const li = $(id);
+      li.className = state;
+      li.dataset.icon = state === "ok" ? "✓" : state === "bad" ? "!" : icon;
+      li.querySelector(".detail").textContent = text;
+    }
+
+    function certStep(cert, file) {
+      if (!cert) return ["todo", `No certificate yet. It will be stored in ${file}.`];
+      if (cert.error) return ["bad", `${file}: ${cert.error}`];
+      if (!cert.hasKey) return ["bad", `${file} has no unencrypted private key.`];
+      if (cert.expired) return ["bad", `${cert.subject} expired on ${cert.validTo}.`];
+      const kind = cert.selfSigned ? " Self-signed test certificate." : "";
+      return ["ok", `${cert.subject}, valid until ${cert.validTo}.${kind} Importing or creating another keeps this one as a .bak copy.`];
+    }
+
+    async function refresh() {
+      const s = (current = await smime.status());
+      document.querySelectorAll("button").forEach((b) => (b.disabled = false));
+      show($("sandbox"), !s.sandbox);
+
+      step("extension", s.extension ? "ok" : "todo", "1",
+        s.extension ? `Version ${s.extension}, downloaded from Microsoft.` : "Downloaded from Microsoft's servers, never bundled with Prospect Mail.");
+      show($("extension").querySelector("button"), !s.extension);
+
+      const missing = s.missingPackages;
+      step("packages", missing.length ? "todo" : "ok", "2",
+        missing.length ? "Some packages are missing. Run this in a terminal, then check again:" : "openssl, python3-cryptography and python3-easygui are installed.");
+      $("apt").textContent = `sudo apt install ${missing.join(" ")}`;
+      show($("packages").querySelector(".fix"), missing.length > 0);
+
+      step("host", s.host ? "ok" : "todo", "3",
+        s.host ? `Registered in ${s.host}` : "Downloads a pinned version of owa-smime.py into Prospect Mail's config folder. No admin rights needed.");
+      show($("host").querySelector("button"), !s.host);
+
+      const [certState, certText] = certStep(s.cert, s.certFile);
+      step("cert", certState, "4", certText);
+
+      const ready = s.sandbox && s.extension && !missing.length && s.host && certState === "ok";
+      if (s.enabled) {
+        step("enable", "ok", "5", "S/MIME is on. If Outlook does not offer it yet, sign out of Outlook and back in: it checks for S/MIME at sign-in.");
+        $("toggle").textContent = "Turn off and restart";
+      } else {
+        step("enable", "todo", "5",
+          (ready ? "" : "Finish the steps above first. ") + "Prospect Mail restarts and identifies as Windows, so Outlook offers signing and encryption.");
+        $("toggle").textContent = "Turn on and restart";
+        $("toggle").disabled = !ready;
+      }
+    }
+
+    // Runs an action with all buttons disabled, shows its error, then refreshes.
+    async function act(fn) {
+      $("error").textContent = "";
+      document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      try {
+        await fn();
+      } catch (e) {
+        $("error").textContent = e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+      }
+      await refresh();
+    }
+
+    document.querySelectorAll("[data-action]").forEach((b) => (b.onclick = () => act(() => smime[b.dataset.action]())));
+    $("copy").onclick = () => smime.copy($("apt").textContent);
+    $("pick").onclick = () => act(async () => {
+      const name = await smime.pickP12();
+      if (!name) return;
+      $("p12Name").textContent = name;
+      show($("testForm"), false);
+      show($("p12Form"), true);
+      $("p12Pass").focus();
+    });
+    $("p12Form").onsubmit = (e) => {
+      e.preventDefault();
+      act(async () => {
+        await smime.importP12($("p12Pass").value);
+        $("p12Pass").value = "";
+        show($("p12Form"), false);
+      });
+    };
+    $("showTest").onclick = () => {
+      show($("p12Form"), false);
+      show($("testForm"), true);
+      $("email").focus();
+    };
+    $("testForm").onsubmit = (e) => {
+      e.preventDefault();
+      act(async () => {
+        await smime.createTestCert($("email").value.trim());
+        show($("testForm"), false);
+      });
+    };
+    $("toggle").onclick = () => act(() => smime.setEnabled(!current.enabled));
+
+    refresh();
+  </script>
+</body>
+</html>

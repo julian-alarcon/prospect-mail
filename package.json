@@ -65,14 +65,16 @@
     "dist:windows:x64": "electron-builder --win --x64",
     "dist:windows:arm64": "electron-builder --win --arm64",
     "release": "electron-builder",
-    "postinstall": "electron-builder install-app-deps"
+    "postinstall": "patch-package && electron-builder install-app-deps"
   },
   "dependencies": {
+    "electron-chrome-extensions": "4.10.0",
     "electron-store": "^8.2.0"
   },
   "devDependencies": {
     "electron": "^44.10.0",
-    "electron-builder": "^26.15.7"
+    "electron-builder": "^26.15.7",
+    "patch-package": "^8.0.1"
   },
   "optionalDependencies": {
     "dmg-license": "^1.0.11"

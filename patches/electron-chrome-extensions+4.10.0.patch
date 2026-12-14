@@ -1,0 +1,116 @@
+diff --git a/node_modules/electron-chrome-extensions/dist/cjs/index.js b/node_modules/electron-chrome-extensions/dist/cjs/index.js
+index a91ca8f..c787fe0 100644
+--- a/node_modules/electron-chrome-extensions/dist/cjs/index.js
++++ b/node_modules/electron-chrome-extensions/dist/cjs/index.js
+@@ -1849,14 +1849,29 @@ var NativeMessagingHost = class {
+     this.receiveExtensionMessage = (_event, message) => {
+       this.send(message);
+     };
++    this.recvBuffer = Buffer.alloc(0);
+     this.receive = (data) => {
+-      const length = data.readUInt32LE(0);
+-      const message = JSON.parse(data.subarray(4, 4 + length).toString());
+-      d7("receive: %s", message);
+-      if (this.keepAlive && this.sender) {
+-        this.sender.send(`crx-native-msg-${this.connectionId}`, message);
+-      } else {
+-        this.resolveResponse?.(message);
++      // stdout chunks are arbitrary: one message may span several chunks (64 KiB
++      // pipe buffer) and one chunk may hold several messages. Split on the prefix.
++      this.recvBuffer = Buffer.concat([this.recvBuffer, data]);
++      while (this.recvBuffer.length >= 4) {
++        const length = this.recvBuffer.readUInt32LE(0);
++        if (this.recvBuffer.length < 4 + length) break;
++        const raw = this.recvBuffer.subarray(4, 4 + length);
++        this.recvBuffer = this.recvBuffer.subarray(4 + length);
++        let message;
++        try {
++          message = JSON.parse(raw.toString("utf8"));
++        } catch (error) {
++          d7("receive: invalid JSON from host", error);
++          continue;
++        }
++        d7("receive: %s", message);
++        if (this.keepAlive && this.sender) {
++          this.sender.send(`crx-native-msg-${this.connectionId}`, message);
++        } else {
++          this.resolveResponse?.(message);
++        }
+       }
+     };
+     this.keepAlive = keepAlive;
+@@ -1934,11 +1949,11 @@ var NativeMessagingHost = class {
+       d7("send: pending");
+       return;
+     }
+-    const message = JSON.stringify(json);
+-    const buffer = Buffer.alloc(4 + message.length);
+-    buffer.writeUInt32LE(message.length, 0);
+-    buffer.write(message, 4);
+-    this.process.stdin.write(buffer);
++    // Length prefix is the UTF-8 byte length, not the JS string length.
++    const message = Buffer.from(JSON.stringify(json), "utf8");
++    const header = Buffer.alloc(4);
++    header.writeUInt32LE(message.length, 0);
++    this.process.stdin.write(Buffer.concat([header, message]));
+   }
+   sendAndReceive(message) {
+     this.send(message);
+diff --git a/node_modules/electron-chrome-extensions/dist/esm/index.mjs b/node_modules/electron-chrome-extensions/dist/esm/index.mjs
+index 4392922..69aadc3 100644
+--- a/node_modules/electron-chrome-extensions/dist/esm/index.mjs
++++ b/node_modules/electron-chrome-extensions/dist/esm/index.mjs
+@@ -1812,14 +1812,29 @@ var NativeMessagingHost = class {
+     this.receiveExtensionMessage = (_event, message) => {
+       this.send(message);
+     };
++    this.recvBuffer = Buffer.alloc(0);
+     this.receive = (data) => {
+-      const length = data.readUInt32LE(0);
+-      const message = JSON.parse(data.subarray(4, 4 + length).toString());
+-      d7("receive: %s", message);
+-      if (this.keepAlive && this.sender) {
+-        this.sender.send(`crx-native-msg-${this.connectionId}`, message);
+-      } else {
+-        this.resolveResponse?.(message);
++      // stdout chunks are arbitrary: one message may span several chunks (64 KiB
++      // pipe buffer) and one chunk may hold several messages. Split on the prefix.
++      this.recvBuffer = Buffer.concat([this.recvBuffer, data]);
++      while (this.recvBuffer.length >= 4) {
++        const length = this.recvBuffer.readUInt32LE(0);
++        if (this.recvBuffer.length < 4 + length) break;
++        const raw = this.recvBuffer.subarray(4, 4 + length);
++        this.recvBuffer = this.recvBuffer.subarray(4 + length);
++        let message;
++        try {
++          message = JSON.parse(raw.toString("utf8"));
++        } catch (error) {
++          d7("receive: invalid JSON from host", error);
++          continue;
++        }
++        d7("receive: %s", message);
++        if (this.keepAlive && this.sender) {
++          this.sender.send(`crx-native-msg-${this.connectionId}`, message);
++        } else {
++          this.resolveResponse?.(message);
++        }
+       }
+     };
+     this.keepAlive = keepAlive;
+@@ -1897,11 +1912,11 @@ var NativeMessagingHost = class {
+       d7("send: pending");
+       return;
+     }
+-    const message = JSON.stringify(json);
+-    const buffer = Buffer.alloc(4 + message.length);
+-    buffer.writeUInt32LE(message.length, 0);
+-    buffer.write(message, 4);
+-    this.process.stdin.write(buffer);
++    // Length prefix is the UTF-8 byte length, not the JS string length.
++    const message = Buffer.from(JSON.stringify(json), "utf8");
++    const header = Buffer.alloc(4);
++    header.writeUInt32LE(message.length, 0);
++    this.process.stdin.write(Buffer.concat([header, message]));
+   }
+   sendAndReceive(message) {
+     this.send(message);
