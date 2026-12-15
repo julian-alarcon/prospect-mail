@@ -29,6 +29,17 @@ Select the appropriated file depending on your OS:
 (`AppImage`, `deb`, `flatpak`, `pacman`, `rpm`, `snap`, `tar.gz`) depending on
 your Linux Distribution.
 
+### Verify a download
+
+Every release (from 1.3.3) has a `SHA256SUMS` file and a signed build provenance attestation:
+
+```shell
+sha256sum --check --ignore-missing SHA256SUMS
+gh attestation verify prospect-mail_1.3.3_amd64.deb --repo julian-alarcon/prospect-mail
+```
+
+Each release also has a CycloneDX SBOM (`prospect-mail.cdx.json`) and `THIRD_PARTY_LICENSES.md`.
+
 ## Installation
 
 ### Windows
