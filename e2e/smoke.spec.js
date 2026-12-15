@@ -117,3 +117,17 @@ test("migrates settings.json from the old Prospect Mail folder", async () => {
   expect(migrated.urlMainWindow).toBe(`${baseUrl}/mail/`);
   expect(fs.existsSync(path.join(profile, "Prospect Mail", "settings.json"))).toBe(true);
 });
+
+test("hides on close but still quits on app.quit() with hideOnClose", async () => {
+  await launch({ settings: { hideOnClose: true } });
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())).toBe(true);
+
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())).toBe(false);
+
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].show());
+  const exited = new Promise((resolve) => app.process().once("exit", () => resolve("exited")));
+  await app.evaluate(({ app }) => app.quit());
+  const timeout = new Promise((resolve) => setTimeout(() => resolve("still running"), 10_000));
+  expect(await Promise.race([exited, timeout])).toBe("exited");
+});

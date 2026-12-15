@@ -4,6 +4,13 @@ const settings = require("../settings");
 const getClientFile = require("./client-injector");
 const path = require("path");
 
+// app.quit() (Cmd+Q, logout, OS shutdown) must close the window even when
+// hideOnClose is set, otherwise the hidden window cancels the quit.
+let isQuitting = false;
+app.on("before-quit", () => {
+  isQuitting = true;
+});
+
 let mainMailServiceUrl;
 let deeplinkUrls;
 let safelinksUrls;
@@ -485,7 +492,7 @@ class MailWindowController {
     // prevent the app quit, hide the window instead.
     this.win.on("close", (e) => {
       //console.log('Log invoked: ' + this.win.isVisible())
-      if (this.win.isVisible()) {
+      if (this.win.isVisible() && !isQuitting) {
         if (settings.get("hideOnClose")) {
           e.preventDefault();
           this.win.hide();
