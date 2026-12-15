@@ -1,0 +1,35 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":dependencyDashboard",
+    ":semanticCommits"
+  ],
+  "labels": ["dependencies"],
+  "minimumReleaseAge": "5 days",
+  "internalChecksFilter": "strict",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on monday"]
+  },
+  "packageRules": [
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "groupName": "npm dev dependencies",
+      "schedule": ["before 6am on monday"]
+    },
+    {
+      "description": "Electron is the shipped runtime (Chromium + Node security fixes) but a devDependency, so use fix to get a patch release, and don't wait for the weekly dev-deps window (after the dev dependencies group so this groupName wins)",
+      "matchPackageNames": ["electron"],
+      "groupName": "electron",
+      "semanticCommitType": "fix",
+      "schedule": ["at any time"]
+    }
+  ]
+}
