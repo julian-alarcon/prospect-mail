@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux x64, runner: ubuntu-26.04, script: "dist:linux:x64", linux: true, flatpak: true, snap: true }
+          - { name: linux x64, runner: ubuntu-26.04, script: "dist:linux:x64", linux: true, flatpak: true, snap: true, e2e: true }
           - { name: linux arm64, runner: ubuntu-26.04-arm, script: "dist:linux:arm64", linux: true, flatpak: true }
           - { name: linux arm64 snap, runner: ubuntu-26.04-arm, script: "dist:linux:snap:arm64", linux: true, snap: true }
           - { name: windows x64, runner: windows-2025, script: "dist:windows:x64" }
@@ -38,7 +38,7 @@ jobs:
         if: matrix.linux
         run: |
           sudo apt-get update
-          sudo apt-get install -y libarchive-tools libopenjp2-tools
+          sudo apt-get install -y libarchive-tools libopenjp2-tools xvfb
 
       - name: install flatpak runtimes
         if: matrix.flatpak
@@ -68,6 +68,21 @@ jobs:
           # electron-builder silently skips uploads to a release older than 2h.
           EP_GH_IGNORE_TIME: "true"
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_TOKEN }}
+
+      # Launches the packaged app against a local fake Outlook page (e2e/).
+      - name: smoke test the packaged app
+        if: matrix.e2e && !inputs.publish
+        run: xvfb-run -a npm run test:e2e
+        env:
+          PROSPECT_EXECUTABLE: dist/linux-unpacked/prospect-mail
+
+      - name: upload playwright report
+        if: failure() && matrix.e2e && !inputs.publish
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
 
       # Snaps publish to the Snap Store, not GitHub, so attach them separately.
       - name: attach snap to the github release

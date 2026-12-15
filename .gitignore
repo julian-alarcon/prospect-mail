@@ -5,3 +5,5 @@
 *.iml
 .DS_Store
 /compliance/
+/test-results/
+/playwright-report/

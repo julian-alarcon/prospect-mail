@@ -149,6 +149,8 @@ npm test
 npm run lint
 ```
 
+   The PR checks also run `npm run test:e2e`: Playwright smoke tests ([e2e/](e2e/)) that launch the packaged app against a local fake Outlook page, so no account or network is needed. Locally, `npm run test:e2e` tests `electron .`; set `PROSPECT_EXECUTABLE=dist/linux-unpacked/prospect-mail` (after `npm run pack`) to test a packaged build.
+
 2. Test the application locally by running:
 
 ```shell
