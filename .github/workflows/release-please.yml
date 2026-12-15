@@ -34,20 +34,24 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-      - name: append full changelog link
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.release.outputs.release_created == 'true'
+        with:
+          sparse-checkout: scripts/release-contributors.mjs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.release.outputs.release_created == 'true'
+        with:
+          node-version: 24
+
+      # "by @author" per line, Contributors, New Contributors, Full Changelog.
+      - name: add contributors to the release notes
         if: steps.release.outputs.release_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag_name }}
-        run: |
-          prev=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
-                   --limit 2 --json tagName --jq '.[1].tagName // empty')
-          [ -n "$prev" ] || exit 0
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
-          grep -q '^\*\*Full Changelog\*\*' notes.md && exit 0
-          printf '\n**Full Changelog**: %s/%s/compare/%s...%s\n' \
-            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$prev" "$TAG" >> notes.md
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+        run: node scripts/release-contributors.mjs "$TAG" --apply
 
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}

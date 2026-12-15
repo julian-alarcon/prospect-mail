@@ -219,7 +219,7 @@ Releases are automated by [release-please](https://github.com/googleapis/release
 
 1. **Merge PRs into `main`** with conventional commit messages. The commit type decides the version bump (see [changelog generation](#automatic-changelog-generation)).
 2. **release-please opens (or updates) a Release PR** named `chore(main): release X.Y.Z`. It bumps `package.json` + `package-lock.json` and updates `CHANGELOG.md`. To force a version, add a `Release-As: 1.4.0` footer to a commit.
-3. **Merging the Release PR** creates the `vX.Y.Z` tag and the GitHub release (with a `Full Changelog` compare link).
+3. **Merging the Release PR** creates the `vX.Y.Z` tag and the GitHub release. [scripts/release-contributors.mjs](scripts/release-contributors.mjs) then adds "by @author" to each line, a Contributors list, New Contributors and a `Full Changelog` link (run it with a tag and no `--apply` for a dry run).
 4. **The tag triggers [publish.yml](.github/workflows/publish.yml)**, which builds on 7 runners and attaches every artifact to the release:
    - Linux (x64, arm64): AppImage, deb, pacman, rpm, snap, flatpak, tar.gz
    - macOS (arm64, x64): dmg, zip
