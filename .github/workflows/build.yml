@@ -1,0 +1,77 @@
+name: build
+
+# Packages every installer. Called by ci.yml (publish: false) on PRs and by
+# publish.yml (publish: true) on release tags; the caller sets permissions.
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Upload to the GitHub release and the Snap Store
+        type: boolean
+        default: false
+
+jobs:
+  package:
+    name: package / ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux x64, runner: ubuntu-26.04, script: "dist:linux:x64", linux: true, flatpak: true, snap: true }
+          - { name: linux arm64, runner: ubuntu-26.04-arm, script: "dist:linux:arm64", linux: true, flatpak: true }
+          - { name: linux arm64 snap, runner: ubuntu-26.04-arm, script: "dist:linux:snap:arm64", linux: true, snap: true }
+          - { name: windows x64, runner: windows-2025, script: "dist:windows:x64" }
+          - { name: windows arm64, runner: windows-11-arm, script: "dist:windows:arm64" }
+          - { name: macos arm64, runner: macos-15, script: "dist:mac:arm64" }
+          - { name: macos x64, runner: macos-15-intel, script: "dist:mac:x64" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      - name: install linux build tools
+        if: matrix.linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libarchive-tools libopenjp2-tools
+
+      - name: install flatpak runtimes
+        if: matrix.flatpak
+        run: |
+          sudo apt-get install -y flatpak flatpak-builder
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y --system flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+          sudo flatpak install -y --system flathub org.electronjs.Electron2.BaseApp//25.08
+
+      - name: install snapcraft
+        if: matrix.snap
+        # Pinned to 8.x: 9.1+ regression breaks electron-builder snaps (canonical/snapcraft#6519)
+        run: sudo snap install snapcraft --classic --channel=8.x/stable
+
+      - name: install lxd
+        if: matrix.snap
+        uses: canonical/setup-lxd@8c6a87bfb56aa48f3fb9b830baa18562d8bfd4ee # v1
+
+      - name: install dependencies
+        run: npm ci
+
+      - name: package
+        run: npm run ${{ matrix.script }} -- --publish ${{ inputs.publish && 'always' || 'never' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # release-please publishes the release before this runs; without this,
+          # electron-builder silently skips uploads to a release older than 2h.
+          EP_GH_IGNORE_TIME: "true"
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_TOKEN }}
+
+      # Snaps publish to the Snap Store, not GitHub, so attach them separately.
+      - name: attach snap to the github release
+        if: inputs.publish && matrix.snap
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.snap --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

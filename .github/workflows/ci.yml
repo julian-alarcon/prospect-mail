@@ -1,0 +1,38 @@
+name: ci
+run-name: ci · ${{ github.event.pull_request.title || github.ref_name }}
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      - name: install dependencies
+        run: npm ci
+
+      - name: test
+        run: npm test
+
+  build:
+    name: build
+    needs: test
+    uses: ./.github/workflows/build.yml
+    with:
+      publish: false
