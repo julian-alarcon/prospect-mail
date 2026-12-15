@@ -142,13 +142,20 @@ fix: #123 resolve crash when opening calendar view
 
 Before submitting your changes:
 
-1. Test the application locally by running:
+1. Run the unit tests and the linter (both are required PR checks):
+
+```shell
+npm test
+npm run lint
+```
+
+2. Test the application locally by running:
 
 ```shell
 npm start
 ```
 
-2. Build the application for your platform to ensure there are no build errors:
+3. Build the application for your platform to ensure there are no build errors:
 
 For Linux:
 ```shell
@@ -165,8 +172,8 @@ For Windows:
 npm run dist:windows
 ```
 
-3. Test the functionality you've added or modified
-4. Verify that existing features still work correctly
+4. Test the functionality you've added or modified
+5. Verify that existing features still work correctly
 
 ## Submitting Changes
 

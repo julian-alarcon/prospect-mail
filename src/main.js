@@ -43,7 +43,7 @@ class ProspectMail {
     if (!lock) {
       app.quit();
     } else {
-      app.on("second-instance", (event, commandLine, workingDirectory) => {
+      app.on("second-instance", () => {
         if (this.mailController) this.mailController.show();
       });
 
