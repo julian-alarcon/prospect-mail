@@ -118,7 +118,7 @@
       "publish": [
         {
           "provider": "snapStore",
-          "channels": "beta"
+          "channels": "stable"
         }
       ],
       "core24": {
