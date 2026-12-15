@@ -320,7 +320,7 @@ and include:
 
 - **Node.js**: v24.x LTS
 - **npm**: (comes with Node.js)
-- **Electron**: v42.x (pinned; see `src/controller/tray-controller.js` for why)
+- **Electron**: v44.x
 - **electron-builder**: v26.x
 - **electron-store**: v8.2.0
 
