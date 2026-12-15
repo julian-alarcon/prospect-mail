@@ -50,8 +50,7 @@ jobs:
 
       - name: install snapcraft
         if: matrix.snap
-        # Pinned to 8.x: 9.1+ regression breaks electron-builder snaps (canonical/snapcraft#6519)
-        run: sudo snap install snapcraft --classic --channel=8.x/stable
+        run: sudo snap install snapcraft --classic
 
       - name: install lxd
         if: matrix.snap
