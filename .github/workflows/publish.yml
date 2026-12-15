@@ -1,0 +1,23 @@
+name: publish
+run-name: publish · ${{ github.ref_name }}
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: write
+    with:
+      publish: true
+    secrets: inherit
