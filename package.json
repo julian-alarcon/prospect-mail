@@ -130,6 +130,7 @@
       "core24": {
         "confinement": "strict",
         "grade": "stable",
+        "compression": "lzo",
         "useLXD": true,
         "executableArgs": [
           "--disable-dev-shm-usage"
