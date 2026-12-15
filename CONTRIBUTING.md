@@ -194,13 +194,6 @@ git push origin your-branch-name
 
 5. Wait for review and address any feedback
 
-### Pull Request Labels
-
-You can optionally add changelog labels to your PR (see
-[Automatic Changelog Generation](#automatic-changelog-generation) for the full
-list). However, the project primarily uses conventional commit messages to
-automatically categorize changes in the release notes.
-
 ### Review Process
 
 * Maintainers will review your pull request
@@ -211,80 +204,40 @@ automatically categorize changes in the release notes.
 
 This section describes how new versions of Prospect Mail are released. This is primarily for maintainers but provides transparency for contributors.
 
-### Version Numbering
+Releases are automated by [release-please](https://github.com/googleapis/release-please-action). Nobody runs `npm version` or pushes tags by hand.
 
-The project uses semantic versioning with beta releases: `MAJOR.MINOR.PATCH-beta#`
+### The flow
 
-Example: `0.6.0-beta2`
+1. **Merge PRs into `main`** with conventional commit messages. The commit type decides the version bump (see [changelog generation](#automatic-changelog-generation)).
+2. **release-please opens (or updates) a Release PR** named `chore(main): release X.Y.Z`. It bumps `package.json` + `package-lock.json` and updates `CHANGELOG.md`. To force a version, add a `Release-As: 1.4.0` footer to a commit.
+3. **Merging the Release PR** creates the `vX.Y.Z` tag and the GitHub release (with a `Full Changelog` compare link).
+4. **The tag triggers [publish.yml](.github/workflows/publish.yml)**, which builds on 7 runners and attaches every artifact to the release:
+   - Linux (x64, arm64): AppImage, deb, pacman, rpm, snap, flatpak, tar.gz
+   - macOS (arm64, x64): dmg, zip
+   - Windows (x64, arm64): exe, msi
+   - The snaps are also published to the Snap Store **stable** channel.
 
-### Creating a New Release
+Every PR runs the same packaging matrix with `--publish never` ([ci.yml](.github/workflows/ci.yml) + [build.yml](.github/workflows/build.yml)), so a broken build shows up before merge.
 
-Always bump the version with `npm version` (never edit `package.json` by hand):
-it updates `package.json` and `package-lock.json`, creates the commit, and
-creates the matching git tag in one step. The tree must be clean first.
-
-Use explicit version strings so the tag matches the `MAJOR.MINOR.PATCH-beta#`
-convention. A typical cycle ships a beta first, then the stable release:
-
-```shell
-# 1. Beta (from a clean, up-to-date main)
-git checkout main && git pull
-npm version 1.3.0-beta1
-git push --follow-tags        # pushes the commit and the tag together
-
-# 2. After testing the beta, cut the stable release
-git checkout main && git pull
-npm version 1.3.0
-git push --follow-tags
-```
-
-> If `main` is protected (requires PRs), run `npm version` on a short-lived
-> branch, open a PR, and push the tag after merge. The tag is what triggers the
-> release.
-
-When the tag is pushed, GitHub Actions automatically:
-
-- Generates release notes from commit prefixes (see `.github/release.yml`)
-- Creates the GitHub release (marked pre-release for `-beta` tags)
-- Builds Linux (x64, arm64): AppImage, deb, pacman, rpm, snap, flatpak, tar.gz
-- Builds macOS (arm64, x64): dmg
-- Builds Windows (x64, arm64): exe, msi
-- Attaches all artifacts to the GitHub release
-- Publishes the snap to the Snap Store **beta** channel
-
-Snap always publishes to the **beta** channel (configured in `package.json`),
-including stable version tags. To ship a stable snap, promote it manually:
-
-- Go to [Snap Store releases](https://snapcraft.io/prospect-mail/releases)
-- Move the release from **beta** to **stable**
-
-> The Snap Store publish step needs a valid `SNAPCRAFT_TOKEN` repository secret.
-> These tokens expire; if the release job fails with "Exported credentials are
-> no longer valid", rotate it (see [Manual Snap Store Release](#manual-snap-store-release)).
+> [!NOTE]
+> release-please runs as the `julian-alarcon-releaser` GitHub App (repository variable `RELEASE_APP_CLIENT_ID`, secret `RELEASE_APP_PRIVATE_KEY`), because tags pushed with the default `GITHUB_TOKEN` don't trigger other workflows.
 
 ### Automatic Changelog Generation
 
-The project uses [.github/release.yml](.github/release.yml) to automatically
-generate release notes. When you click "Generate release notes" during release
-creation, GitHub will:
+Release notes and `CHANGELOG.md` are grouped by commit type (configured in [release-please-config.json](release-please-config.json)):
 
-1. Find all commits since the last release
-2. Categorize them based on conventional commit prefixes
-3. Generate formatted changelog with these sections:
+| Commit type                                        | Bump  | Changelog section    |
+| -------------------------------------------------- | ----- | -------------------- |
+| `feat!:`, `fix!:`, `BREAKING CHANGE:` footer       | major | ⚠ BREAKING CHANGES   |
+| `feat:`                                            | minor | 🚀 Features          |
+| `security:`, `sec:`                                | patch | 🔒 Security          |
+| `fix:`                                             | patch | 🐛 Bug Fixes         |
+| `perf:`, `improve:`, `enhancement:`                | patch | 🌟 Enhancements      |
+| `revert:`                                          | patch | ⏪ Reverts           |
+| `docs:`                                            | patch | 📚 Documentation     |
+| `build:`, `ci:`, `chore:`, `misc:`, `refactor:`, `style:`, `test:` | none | hidden |
 
-| Commit Prefix                                     | Changelog Section       |
-| ------------------------------------------------- | ----------------------- |
-| `breaking:`, `BREAKING CHANGE:`, `feat!:`, etc.   | 🚨 Breaking Changes     |
-| `security:`, `sec:`                               | 🔒 Security             |
-| `feat:`                                           | 🚀 Features             |
-| `fix:`                                            | 🐛 Bug Fixes            |
-| `enhancement:`, `improve:`, `perf:`               | 🌟 Enhancements         |
-| `docs:`                                           | 📚 Documentation        |
-| `build:`, `ci:`                                   | 🔧 Build & CI           |
-| `chore:`, `misc:`, `refactor:`, `style:`, `test:` | 🧹 Chores & Maintenance |
-
-Note: For breaking changes, you can use the `!` suffix with any commit type
-(e.g., `feat!:`, `fix!:`, `refactor!:`) to indicate a breaking change.
+Dependencies are updated by [Renovate](renovate.json). Electron bumps use `fix(deps):` so they cut a patch release.
 
 ### Manual Snap Store Release
 
@@ -292,7 +245,7 @@ If needed, you can manually upload and release a snap:
 
 ```shell
 snapcraft login
-snapcraft upload --release=beta prospect-mail_x.y.z_arch.snap
+snapcraft upload --release=stable prospect-mail_x.y.z_arch.snap
 ```
 
 #### Rotating the CI Snap Store token
@@ -328,7 +281,7 @@ When reporting bugs, please use the [bug report template](.github/ISSUE_TEMPLATE
 - System information:
   - OS (e.g., Ubuntu 24.04, Windows 11, macOS 15)
   - Installation source (deb, rpm, snap, AppImage, tar.gz, Snapstore, exe, msi, dmg)
-  - Version (e.g., 0.6.0-beta2)
+  - Version (e.g., 1.3.2)
 - Any additional context
 - Use shortcut Ctrl + Shift + I, or open with command
   `export NODE_ENV="development" && prospect-mail` to view Developer Tools.
