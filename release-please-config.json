@@ -1,0 +1,31 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "node",
+  "include-component-in-tag": false,
+  "include-v-in-tag": true,
+  "bootstrap-sha": "68afb085cd9e1c26a69f4f9113b7731606d7c69a",
+  "changelog-sections": [
+    { "type": "security", "section": "🔒 Security" },
+    { "type": "sec", "section": "🔒 Security" },
+    { "type": "feat", "section": "🚀 Features" },
+    { "type": "fix", "section": "🐛 Bug Fixes" },
+    { "type": "perf", "section": "🌟 Enhancements" },
+    { "type": "improve", "section": "🌟 Enhancements" },
+    { "type": "enhancement", "section": "🌟 Enhancements" },
+    { "type": "revert", "section": "⏪ Reverts" },
+    { "type": "docs", "section": "📚 Documentation" },
+    { "type": "build", "section": "🔧 Build & CI", "hidden": true },
+    { "type": "ci", "section": "🔧 Build & CI", "hidden": true },
+    { "type": "chore", "section": "🧹 Chores & Maintenance", "hidden": true },
+    { "type": "misc", "section": "🧹 Chores & Maintenance", "hidden": true },
+    { "type": "refactor", "section": "🧹 Chores & Maintenance", "hidden": true },
+    { "type": "style", "section": "🧹 Chores & Maintenance", "hidden": true },
+    { "type": "test", "section": "🧹 Chores & Maintenance", "hidden": true }
+  ],
+  "packages": {
+    ".": {
+      "package-name": "prospect-mail",
+      "changelog-path": "CHANGELOG.md"
+    }
+  }
+}
