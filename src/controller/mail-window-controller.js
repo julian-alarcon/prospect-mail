@@ -301,7 +301,7 @@ class MailWindowController {
     });
 
     // Show window handler
-    ipcMain.on("show", (event) => {
+    ipcMain.on("show", () => {
       this.show();
     });
 

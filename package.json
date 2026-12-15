@@ -32,6 +32,7 @@
     "start": "electron .",
     "start-minimized": "electron . --minimized",
     "test": "node --test",
+    "lint": "eslint .",
     "pack": "electron-builder --dir",
     "dist": "electron-builder",
     "dist:linux": "electron-builder --linux",
@@ -71,8 +72,11 @@
     "electron-store": "^8.2.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "electron": "^44.10.0",
-    "electron-builder": "^26.15.7"
+    "electron-builder": "^26.15.7",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
   },
   "optionalDependencies": {
     "dmg-license": "^1.0.11"
