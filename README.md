@@ -2,7 +2,7 @@
 
 <img src="build/icon.png" alt="logo" height="80" align="center" />
 
-[![Build & Release](https://github.com/julian-alarcon/prospect-mail/actions/workflows/build-release.yml/badge.svg)](https://github.com/julian-alarcon/prospect-mail/actions/workflows/build-release.yml)
+[![Publish](https://github.com/julian-alarcon/prospect-mail/actions/workflows/publish.yml/badge.svg)](https://github.com/julian-alarcon/prospect-mail/actions/workflows/publish.yml)
 [![Latest release](https://img.shields.io/github/v/release/julian-alarcon/prospect-mail)](https://github.com/julian-alarcon/prospect-mail/releases/latest)
 [![GitHub all releases](https://img.shields.io/github/downloads/julian-alarcon/prospect-mail/total)](https://github.com/julian-alarcon/prospect-mail/releases)
 
