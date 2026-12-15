@@ -178,7 +178,7 @@ The main software architecture components and their versions are this:
 version: 24.x LTS
 - [npm](https://docs.npmjs.com/) (comes with Node.js)
 - [electron](https://www.electronjs.org/docs/latest/tutorial/electron-timelines)
-version: 42.x (pinned)
+version: 44.x
 - [electron-builder](https://www.electron.build/) version: 26.x
 - [electron-store](https://github.com/sindresorhus/electron-store)
   version: 8.2.0
