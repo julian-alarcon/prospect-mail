@@ -223,6 +223,7 @@ Releases are automated by [release-please](https://github.com/googleapis/release
    - macOS (arm64, x64): dmg, zip
    - Windows (x64, arm64): exe, msi
    - The snaps are also published to the Snap Store **stable** channel.
+   - A final job attaches `SHA256SUMS`, a CycloneDX SBOM and `THIRD_PARTY_LICENSES.md` (from [scripts/generate-compliance.sh](scripts/generate-compliance.sh)), and signs a build provenance attestation for every asset.
 
 Every PR runs the same packaging matrix with `--publish never` ([ci.yml](.github/workflows/ci.yml) + [build.yml](.github/workflows/build.yml)), so a broken build shows up before merge.
 
