@@ -15,7 +15,8 @@ if (!tag) {
   process.exit(2);
 }
 
-const gh = (...args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const gh = (...args) =>
+  execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 const repo =
   process.env.GITHUB_REPOSITORY || gh("repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner").trim();
 const server = process.env.GITHUB_SERVER_URL || "https://github.com";
