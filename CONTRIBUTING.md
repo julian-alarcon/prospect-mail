@@ -230,12 +230,12 @@ Release notes and `CHANGELOG.md` are grouped by commit type (configured in [rele
 | -------------------------------------------------- | ----- | -------------------- |
 | `feat!:`, `fix!:`, `BREAKING CHANGE:` footer       | major | ⚠ BREAKING CHANGES   |
 | `feat:`                                            | minor | 🚀 Features          |
-| `security:`, `sec:`                                | patch | 🔒 Security          |
+| `security:`                                        | patch | 🔒 Security          |
 | `fix:`                                             | patch | 🐛 Bug Fixes         |
-| `perf:`, `improve:`, `enhancement:`                | patch | 🌟 Enhancements      |
+| `perf:`                                            | patch | 🌟 Enhancements      |
 | `revert:`                                          | patch | ⏪ Reverts           |
 | `docs:`                                            | patch | 📚 Documentation     |
-| `build:`, `ci:`, `chore:`, `misc:`, `refactor:`, `style:`, `test:` | none | hidden |
+| `build:`, `ci:`, `chore:`, `refactor:`, `style:`, `test:` | none | hidden |
 
 Dependencies are updated by [Renovate](renovate.json). Electron bumps use `fix(deps):` so they cut a patch release.
 
