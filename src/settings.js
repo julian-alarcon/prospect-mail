@@ -1,11 +1,18 @@
+const { app } = require('electron');
+const fs = require('fs');
+const path = require('path');
 const Store = require('electron-store');
 
-// Note: This module is loaded after app.setPath() in main.js has set the userData path
-// to 'prospect-mail', ensuring settings stay in the same directory location.
+// Same folder main.js sets as userData. Explicit because this module is first
+// required before that setPath() runs, which used to put settings.json in the
+// default "<appData>/Prospect Mail" folder instead.
+const SETTINGS_DIR = path.join(app.getPath('appData'), 'prospect-mail');
+migrateLegacySettingsFile();
 
 // Centralized settings store with defaults
 const settings = new Store({
   name: 'settings',
+  cwd: SETTINGS_DIR,
   clearInvalidConfig: true,  // Auto-handle corrupted configs
   defaults: {
     // outlook.cloud.microsoft is Microsoft's unified-domain Outlook host and is
@@ -78,6 +85,20 @@ function migrateLegacySettings(store) {
       !store.get("disableUnreadNotifications")
     );
     store.delete("disableUnreadNotifications");
+  }
+}
+
+// Copy settings.json from the old default folder once. The old file is kept so
+// a downgrade still finds the user's settings.
+function migrateLegacySettingsFile() {
+  const legacyFile = path.join(app.getPath('appData'), app.getName(), 'settings.json');
+  const file = path.join(SETTINGS_DIR, 'settings.json');
+  if (legacyFile === file || fs.existsSync(file) || !fs.existsSync(legacyFile)) return;
+  try {
+    fs.mkdirSync(SETTINGS_DIR, { recursive: true });
+    fs.copyFileSync(legacyFile, file);
+  } catch (err) {
+    console.error('Failed to migrate settings from', legacyFile, err);
   }
 }
 

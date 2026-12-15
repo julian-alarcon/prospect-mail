@@ -32,16 +32,15 @@ test.afterAll(async () => {
 // reach Microsoft even if the app ignores the configured URL.
 const OFFLINE = "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1";
 
-test.beforeEach(async () => {
-  // Throwaway Linux profile (XDG_CONFIG_HOME): own settings and single-instance
-  // lock. electron-store is created before main.js renames userData, so
-  // settings.json lives under the product name, not "prospect-mail".
+// Launches the app with a throwaway Linux profile (XDG_CONFIG_HOME): its own
+// settings.json, written to `folder` under the config dir, and its own
+// single-instance lock.
+async function launch({ settings = {}, folder = "prospect-mail" } = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "prospect-mail-e2e-"));
-  const settingsDir = path.join(profile, "Prospect Mail");
-  fs.mkdirSync(settingsDir);
+  fs.mkdirSync(path.join(profile, folder));
   fs.writeFileSync(
-    path.join(settingsDir, "settings.json"),
-    JSON.stringify({ urlMainWindow: `${baseUrl}/mail/`, hideOnClose: false })
+    path.join(profile, folder, "settings.json"),
+    JSON.stringify({ urlMainWindow: `${baseUrl}/mail/`, hideOnClose: false, ...settings })
   );
 
   const executablePath = process.env.PROSPECT_EXECUTABLE;
@@ -57,52 +56,64 @@ test.beforeEach(async () => {
     })
     .toBe(true);
   await window.waitForLoadState("domcontentloaded");
-});
+  return profile;
+}
 
 test.afterEach(async () => {
-  // app.quit() is cancelled while a window hides on close, so exit directly
-  // (the tray's Quit does the same).
   await app?.evaluate(({ app }) => app.exit(0)).catch(() => {});
   await app?.close().catch(() => {});
+  app = undefined;
 });
 
-test("opens the main window on the configured mail URL", async () => {
+test.describe("default profile", () => {
+  test.beforeEach(() => launch());
+
+  test("opens the main window on the configured mail URL", async () => {
+    await expect(window).toHaveURL(`${baseUrl}/mail/`);
+    await expect
+      .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isVisible())))
+      .toBe(true);
+  });
+
+  test("exposes the preload bridge and injects the client config", async () => {
+    const bridge = await window.evaluate(() => Object.keys(window.electronAPI || {}).sort());
+    expect(bridge).toEqual(
+      ["reportLoginRequired", "sendNotification", "showNotification", "showWindow", "updateUnread"]
+    );
+    await expect.poll(() => window.evaluate(() => window.prospectMailConfig)).toMatchObject({
+      showUnreadNotifications: true,
+      unreadNotificationSource: "inbox",
+    });
+  });
+
+  test("reports inbox unread count changes to the main process", async () => {
+    await app.evaluate(({ ipcMain }) => {
+      globalThis.unreadUpdates = [];
+      ipcMain.on("updateUnread", (_e, value) => globalThis.unreadUpdates.push(value));
+    });
+    await window.evaluate(() => {
+      document.querySelector('[data-folder-name="inbox"]').title = "Inbox - 12 items (5 unread)";
+    });
+    await expect.poll(() => app.evaluate(() => globalThis.unreadUpdates)).toContain(5);
+  });
+
+  test("opens non-Outlook links in the external browser", async () => {
+    await app.evaluate(({ shell }) => {
+      globalThis.opened = [];
+      shell.openExternal = async (url) => {
+        globalThis.opened.push(url);
+      };
+    });
+    await window.click("#external");
+    await expect.poll(() => app.evaluate(() => globalThis.opened)).toEqual(["https://example.com/some/page"]);
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
+  });
+});
+
+test("migrates settings.json from the old Prospect Mail folder", async () => {
+  const profile = await launch({ folder: "Prospect Mail" });
   await expect(window).toHaveURL(`${baseUrl}/mail/`);
-  await expect
-    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isVisible())))
-    .toBe(true);
-});
-
-test("exposes the preload bridge and injects the client config", async () => {
-  const bridge = await window.evaluate(() => Object.keys(window.electronAPI || {}).sort());
-  expect(bridge).toEqual(
-    ["reportLoginRequired", "sendNotification", "showNotification", "showWindow", "updateUnread"]
-  );
-  await expect.poll(() => window.evaluate(() => window.prospectMailConfig)).toMatchObject({
-    showUnreadNotifications: true,
-    unreadNotificationSource: "inbox",
-  });
-});
-
-test("reports inbox unread count changes to the main process", async () => {
-  await app.evaluate(({ ipcMain }) => {
-    globalThis.unreadUpdates = [];
-    ipcMain.on("updateUnread", (_e, value) => globalThis.unreadUpdates.push(value));
-  });
-  await window.evaluate(() => {
-    document.querySelector('[data-folder-name="inbox"]').title = "Inbox - 12 items (5 unread)";
-  });
-  await expect.poll(() => app.evaluate(() => globalThis.unreadUpdates)).toContain(5);
-});
-
-test("opens non-Outlook links in the external browser", async () => {
-  await app.evaluate(({ shell }) => {
-    globalThis.opened = [];
-    shell.openExternal = async (url) => {
-      globalThis.opened.push(url);
-    };
-  });
-  await window.click("#external");
-  await expect.poll(() => app.evaluate(() => globalThis.opened)).toEqual(["https://example.com/some/page"]);
-  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
+  const migrated = JSON.parse(fs.readFileSync(path.join(profile, "prospect-mail", "settings.json"), "utf8"));
+  expect(migrated.urlMainWindow).toBe(`${baseUrl}/mail/`);
+  expect(fs.existsSync(path.join(profile, "Prospect Mail", "settings.json"))).toBe(true);
 });
