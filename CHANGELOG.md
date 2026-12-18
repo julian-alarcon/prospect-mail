@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.4](https://github.com/julian-alarcon/prospect-mail/compare/v1.3.3...v1.3.4) (2026-12-18)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** update dependency electron to v44.12.2 ([9836a76](https://github.com/julian-alarcon/prospect-mail/commit/9836a76cf1c6f66b5a7d549e4c29277bf7cc258e))
+
 ## [1.3.3](https://github.com/julian-alarcon/prospect-mail/compare/v1.3.2...v1.3.3) (2026-12-16)
 
 
