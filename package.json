@@ -75,7 +75,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
-    "electron": "^44.10.0",
+    "electron": "^45.0.0",
     "electron-builder": "^26.15.7",
     "eslint": "^10.17.0",
     "globals": "^17.15.0"
