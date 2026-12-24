@@ -230,7 +230,7 @@ class MailWindowController {
     console.log("Custom User Agent: " + customUserAgent);
 
     // Setup context menu for text selection and links
-    this.win.webContents.on("context-menu", (_event, params) => {
+    const contextMenuHandler = (_event, params) => {
       const menuTemplate = [];
 
       // Add text editing options if text is selected or in an editable field
@@ -305,7 +305,8 @@ class MailWindowController {
         const menu = Menu.buildFromTemplate(menuTemplate);
         menu.popup();
       }
-    });
+    };
+    this.win.webContents.on("context-menu", contextMenuHandler);
 
     // Show window handler
     ipcMain.on("show", () => {
@@ -448,7 +449,7 @@ class MailWindowController {
       }
     });
 
-    this.win.webContents.setWindowOpenHandler(({ url }) => {
+    const windowOpenHandler = ({ url }) => {
       console.log(url);
       // If url is a detach from outlook then open in small window
       if (url === "about:blank") {
@@ -487,7 +488,21 @@ class MailWindowController {
       return {
         action: "deny",
       };
-    });
+    };
+    this.win.webContents.setWindowOpenHandler(windowOpenHandler);
+
+    // Pop-ups (calendar events, detached mail) get the main window's link
+    // handling; otherwise their links open as new app windows.
+    const attachPopupLinkHandling = (contents) => {
+      contents.setWindowOpenHandler(windowOpenHandler);
+      contents.on("context-menu", contextMenuHandler);
+      contents.on("did-create-window", (child) =>
+        attachPopupLinkHandling(child.webContents)
+      );
+    };
+    this.win.webContents.on("did-create-window", (child) =>
+      attachPopupLinkHandling(child.webContents)
+    );
 
     // prevent the app quit, hide the window instead.
     this.win.on("close", (e) => {
